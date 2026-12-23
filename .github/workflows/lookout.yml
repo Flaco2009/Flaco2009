@@ -1,0 +1,90 @@
+# Lookout 2: redraws the profile banner every 30 minutes.
+# The generator lives in the private repo Flaco2009/lookout-v2 and is checked out
+# with a read-only deploy key (secret LOOKOUT_DEPLOY_KEY). The banner goes to the
+# orphan branch "output", which the README shows.
+#
+# "Run workflow" lets you pick weather, season or time for a few hours.
+name: Lookout banner
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+    inputs:
+      weather:
+        description: Weather
+        type: choice
+        options: [live, clear, cloudy, rain, storm, fog, snow]
+        default: live
+      season:
+        description: Season
+        type: choice
+        options: [live, spring, summer, autumn, winter]
+        default: live
+      time:
+        description: Time in Zürich, HH:MM (empty = now)
+        type: string
+        default: ''
+      hours:
+        description: Keep these settings for how many hours
+        type: number
+        default: 3
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lookout
+  cancel-in-progress: false
+
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the generator
+        uses: actions/checkout@v4
+        with:
+          repository: Flaco2009/lookout-v2
+          ssh-key: ${{ secrets.LOOKOUT_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Settings from the form, or the ones still running
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          WEATHER: ${{ inputs.weather }}
+          SEASON: ${{ inputs.season }}
+          TIME: ${{ inputs.time }}
+          HOURS: ${{ inputs.hours }}
+        run: |
+          mkdir -p out
+          if [ "$EVENT" = workflow_dispatch ]; then
+            node tools/override.mjs out/override.json
+          else
+            gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/$GITHUB_REPOSITORY/contents/override.json?ref=output" > out/override.json 2>/dev/null \
+              || rm -f out/override.json
+          fi
+
+      - name: Draw the banner
+        run: node generate.mjs --override out/override.json --out out/banner.svg
+
+      - name: Publish to the output branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b output
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Banner $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3; do
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output && break
+            sleep 5
+          done

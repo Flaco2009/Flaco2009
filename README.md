@@ -1,1 +1,1 @@
-<img src="banner.svg" alt="A hex editor dump. The selected bytes 48 33 58, ASCII for H, 3 and X, spell H3X." width="100%">
+<img src="https://raw.githubusercontent.com/Flaco2009/Flaco2009/output/banner.svg" alt="A fire lookout above a sea of treetops with the Alps behind it, drawn live for the time, season and weather in Zürich" width="100%">
