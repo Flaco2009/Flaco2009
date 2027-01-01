@@ -1,4 +1,4 @@
-# Lookout 2: redraws the profile banner every 30 minutes.
+# Lookout 2: redraws the profile banner every 30 minutes (started by timer.yml).
 # The generator lives in the private repo Flaco2009/lookout-v2 and is checked out
 # with a read-only deploy key (secret LOOKOUT_DEPLOY_KEY). The banner goes to the
 # orphan branch "output", which the README shows.
@@ -8,8 +8,6 @@
 name: Lookout banner
 
 on:
-  schedule:
-    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       weather:
@@ -61,13 +59,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
           WEATHER: ${{ inputs.weather }}
           SEASON: ${{ inputs.season }}
           TIME: ${{ inputs.time }}
           HOURS: ${{ inputs.hours }}
         run: |
           mkdir -p out
-          if [ "$EVENT" = workflow_dispatch ]; then
+          # starts by the timer must not overwrite settings from the form
+          if [ "$EVENT" = workflow_dispatch ] && [ "$ACTOR" != "github-actions[bot]" ]; then
             node tools/override.mjs out/override.json
           else
             gh api -H 'Accept: application/vnd.github.raw' \

@@ -1,0 +1,31 @@
+# GitHub runs "schedule" only every few hours, so this chain keeps the banner
+# on a 30 minute beat: wait (environment "half-hour", no runner is used while
+# waiting), start the banner, start the next timer.
+# The cron only restarts the chain if it ever breaks.
+name: Banner timer
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+# never more than one chain
+concurrency:
+  group: banner-timer
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: half-hour
+    steps:
+      - name: Start the banner and the next timer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run lookout.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          gh workflow run timer.yml -R "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
